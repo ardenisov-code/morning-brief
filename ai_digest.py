@@ -17,6 +17,8 @@ TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
+OPENAI_BASE_URL = (os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+OPENAI_RESPONSES_URL = f"{OPENAI_BASE_URL}/responses"
 SEEN_PATH = Path("ai_seen.json")
 MSK = timezone(timedelta(hours=3))
 
@@ -983,7 +985,7 @@ GitHub и заранее проверенных практических кей�
 Если нечего отправить, верни ровно SKIP."""
 
     response = requests.post(
-        "https://api.openai.com/v1/responses",
+        OPENAI_RESPONSES_URL,
         headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
         json={
             "model": OPENAI_MODEL,
@@ -993,10 +995,12 @@ GitHub и заранее проверенных практических кей�
                 f"Уже отправленные источники, их нельзя повторять: {json.dumps(seen_urls[-150:], ensure_ascii=False)}\n"
                 f"Кандидаты скиллов JSON:\n{json.dumps(candidates, ensure_ascii=False)}"
             ),
-            "max_output_tokens": 1800,
+            "max_output_tokens": 4000,
         },
         timeout=90,
     )
+    if not response.ok:
+        print(f"LLM API error {response.status_code}: {response.text[:800]}", flush=True)
     response.raise_for_status()
     draft = normalize_links(response_text(response.json()).strip())
     if draft == "SKIP":
@@ -1027,7 +1031,7 @@ def quality_gate_draft(draft: str, candidates: list[dict[str, str]]) -> str:
 Не используй Markdown и не оборачивай ответ в ``` или ```html.
 Если ничего не осталось, верни ровно SKIP."""
     response = requests.post(
-        "https://api.openai.com/v1/responses",
+        OPENAI_RESPONSES_URL,
         headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
         json={
             "model": OPENAI_MODEL,
@@ -1036,10 +1040,12 @@ def quality_gate_draft(draft: str, candidates: list[dict[str, str]]) -> str:
                 f"Разрешённые URL скиллов: {json.dumps(allowed_skill_urls, ensure_ascii=False)}\n"
                 f"Черновик:\n{draft}"
             ),
-            "max_output_tokens": 1500,
+            "max_output_tokens": 3000,
         },
         timeout=90,
     )
+    if not response.ok:
+        print(f"LLM API error {response.status_code}: {response.text[:800]}", flush=True)
     response.raise_for_status()
     return normalize_links(response_text(response.json()).strip())
 
