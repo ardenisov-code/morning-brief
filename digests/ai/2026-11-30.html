@@ -1,0 +1,31 @@
+💡 <b>AI-находки дня — 30.11.2026</b>
+
+🅰️ <b>Внешние модели / автоматизация</b>
+
+• <b>Garmin/Strava → Claude: recovery review вместо слепого плана</b>
+Собери readiness, HRV trend, нагрузку и последние активности в один утренний brief и попроси модель выявить конфликт между планом и восстановлением. Это полезный guardrail для self-coached режима, но не замена тренеру или медицинскому решению.
+<a href="https://www.reddit.com/r/ClaudeAI/comments/1tb5nz9/i_built_an_mcp_server_that_connects_claude/">источник</a>
+
+• <b>Recovery week по шести месяцам Garmin-данных</b>
+Бегун загрузил длинную историю тренировок и recovery-сигналов, чтобы не спорить с ощущениями на уровне одного дня, а увидеть тренд. Первый практический шаг: раз в неделю сравнивать HRV/RHR, сон и объём с базовой линией; качество вывода зависит от чистоты истории.
+<a href="https://www.reddit.com/r/running/comments/1qoezw4/training_decisions_based_on_hrvrecovery_data/">источник</a>
+
+🅱️ <b>Внутренний контур / автоматизация</b>
+
+• <b>Надёжный local agent: сначала схема данных, затем LLM</b>
+Полевой урок для локального контура: JSON-выход, фиксированный контекст, валидация ключей и retry важнее размера модели. Примени это к извлечению полей из звонков или Excel: модель предлагает структуру, код валидирует, человек утверждает исключения.
+<a href="https://www.reddit.com/r/n8n/comments/1s56agg/help_local_llm_tool_calling_completely_broken_in/">источник</a>
+
+• <b>On-device подготовка Garmin-данных перед LLM</b>
+Сначала локально посчитай CTL/ATL/TSB, time-in-zone и recovery trend, и только затем отдавай короткий структурированный отчёт модели. Так health-данные остаются под контролем, а LLM получает уже подготовленную задачу вместо сырого экспорта.
+<a href="https://www.reddit.com/r/GarminWatches/comments/1vkjdz1/garmin_put_ai_insights_behind_connect_so_i_built/">источник</a>
+
+🛠 <b>Скиллы для своей LLM</b>
+
+• <b>SkillSpector: проверка скиллов перед установкой</b>
+Инструмент проверки сторонних скиллов на prompt injection, утечки и рискованные действия. Первый сценарий: сканировать внешний instruction bundle до того, как он увидит корпоративные данные или получит доступ к инструментам.
+<a href="https://github.com/NVIDIA/SkillSpector">источник</a>
+
+• <b>Anthropic skills для рабочих артефактов</b>
+Пакет повторяемых инструкций для документов, таблиц и презентаций. Первый кандидат: закрепить единый skill для цепочки «исходные данные → проверяемая Excel-модель → executive deck → PDF».
+<a href="https://github.com/anthropics/skills">источник</a>
