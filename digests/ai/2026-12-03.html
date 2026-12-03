@@ -1,0 +1,31 @@
+💡 <b>AI-находки дня — 03.12.2026</b>
+
+🅰️ <b>Внешние модели / автоматизация</b>
+
+• <b>Автокоррекция тренировочного плана по recovery-сигналам</b>
+План дня пересматривается только когда фактическая нагрузка, сон и физиология уходят от личной базовой линии. Это хороший шаблон для твоего Garmin-бота: прозрачные пороги сначала, LLM — только для объяснения решения, а не для выдумывания нагрузки.
+<a href="https://www.reddit.com/r/Garmin/comments/1vtevfi/my_new_fav_routine_autoadjusting_training_plan/">источник</a>
+
+• <b>Strategy deck: сначала storyline, потом слайды</b>
+Дай Claude исходники и попроси не презентацию, а hypothesis tree, storyline и outline до PowerPoint. Для C-level материала это сокращает путь к черновику, но финальные цифры, логика и визуал требуют человеческой проверки.
+<a href="https://www.reddit.com/r/consulting/comments/1vri8fx/i_used_claude_and_chatgpt_as_i_would_an_associate/">источник</a>
+
+🅱️ <b>Внутренний контур / автоматизация</b>
+
+• <b>Qwen3 8B для n8n: структурированный JSON важнее лидерборда</b>
+В production-пайплайнах локальную модель выбирают не за красивый benchmark, а за стабильное извлечение полей и JSON. Для разборов звонков, Excel и маршрутизации писем это означает: низкая температура, узкая задача, schema validation и отдельная ветка для исключений.
+<a href="https://www.reddit.com/r/ollama/comments/1snuf08/best_ollama_model_for_n8n_workflows_rag_file/">источник</a>
+
+• <b>Сначала deterministic workflow, затем маленький LLM-слой</b>
+Полевой антихайповый урок: простая автоматизация с явными правилами переживает сложного агента, который ошибается в трети случаев. Для retention-алертов и управленческой отчётности: ETL и scoring должны быть проверяемыми, а LLM — объяснять и приоритизировать.
+<a href="https://www.reddit.com/r/n8n/comments/1s8m8uj/my_dumbest_automations_make_the_most_money_and_i/">источник</a>
+
+🛠 <b>Скиллы для своей LLM</b>
+
+• <b>Office skills: Excel, PowerPoint, Word и PDF</b>
+Инструкции для создания и проверки офисных артефактов. Первый кандидат: еженедельный P&L-ритуал, где LLM не просто пишет текст, а проверяет логику таблицы и собирает читаемые слайды.
+<a href="https://github.com/claude-office-skills/skills">источник</a>
+
+• <b>Marketing skills: growth, аналитика и позиционирование</b>
+Набор прикладных скиллов для growth-диагностики, клиентских исследований и позиционирования. Первый кандидат: разбор воронки категории, где LLM обязана отделить факт, гипотезу и следующий эксперимент.
+<a href="https://github.com/coreyhaines31/marketingskills">источник</a>
