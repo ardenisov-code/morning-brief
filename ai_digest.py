@@ -900,11 +900,29 @@ def build_proven_digest(now: datetime, seen_urls: list[str]) -> str:
 
 
 def response_text(payload: dict) -> str:
+    if payload.get("choices"):
+        return payload["choices"][0].get("message", {}).get("content") or ""
     for item in payload.get("output", []):
         for content in item.get("content", []):
             if content.get("type") == "output_text":
                 return content.get("text", "")
     return ""
+
+
+def editor_request(instructions: str, prompt: str, max_tokens: int) -> str:
+    key = os.environ.get("DEEPSEEK_API_KEY", "")
+    if key:
+        response = requests.post(
+            "https://api.deepseek.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            json={"model": "deepseek-chat", "messages": [
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": prompt},
+            ], "max_tokens": max_tokens}, timeout=120,
+        )
+        response.raise_for_status()
+        return normalize_links(response_text(response.json()).strip())
+    raise RuntimeError("DEEPSEEK_API_KEY is not configured")
 
 
 def rank_and_translate(today: str, candidates: list[dict[str, str]], seen_urls: list[str]) -> str:
@@ -984,25 +1002,11 @@ GitHub и заранее проверенных практических кей�
 Никогда не оборачивай ответ в ``` или ```html.
 Если нечего отправить, верни ровно SKIP."""
 
-    response = requests.post(
-        OPENAI_RESPONSES_URL,
-        headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
-        json={
-            "model": OPENAI_MODEL,
-            "instructions": instructions,
-            "input": (
+    draft = editor_request(instructions, (
                 f"Дата: {today}\n"
                 f"Уже отправленные источники, их нельзя повторять: {json.dumps(seen_urls[-150:], ensure_ascii=False)}\n"
                 f"Кандидаты скиллов JSON:\n{json.dumps(candidates, ensure_ascii=False)}"
-            ),
-            "max_output_tokens": 4000,
-        },
-        timeout=90,
-    )
-    if not response.ok:
-        print(f"LLM API error {response.status_code}: {response.text[:800]}", flush=True)
-    response.raise_for_status()
-    draft = normalize_links(response_text(response.json()).strip())
+            ), 4000)
     if draft == "SKIP":
         return draft
     # The quality pass is useful when it can preserve the full agreed six-item
@@ -1030,24 +1034,10 @@ def quality_gate_draft(draft: str, candidates: list[dict[str, str]]) -> str:
 Ссылки только <a href="URL">источник</a>.
 Не используй Markdown и не оборачивай ответ в ``` или ```html.
 Если ничего не осталось, верни ровно SKIP."""
-    response = requests.post(
-        OPENAI_RESPONSES_URL,
-        headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
-        json={
-            "model": OPENAI_MODEL,
-            "instructions": instructions,
-            "input": (
+    return editor_request(instructions, (
                 f"Разрешённые URL скиллов: {json.dumps(allowed_skill_urls, ensure_ascii=False)}\n"
                 f"Черновик:\n{draft}"
-            ),
-            "max_output_tokens": 3000,
-        },
-        timeout=90,
-    )
-    if not response.ok:
-        print(f"LLM API error {response.status_code}: {response.text[:800]}", flush=True)
-    response.raise_for_status()
-    return normalize_links(response_text(response.json()).strip())
+            ), 3000)
 
 
 def enforce_curated_skills(digest: str, candidates: list[dict[str, str]]) -> str:
