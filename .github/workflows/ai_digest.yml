@@ -5,6 +5,11 @@ on:
     # Avoid heavily contended :00/:30 GitHub schedule slots. 06:17 MSK.
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate content without sending or changing history"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,13 +36,12 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
-          OPENAI_MODEL: ${{ vars.AI_DIGEST_MODEL || 'deepseek/deepseek-v4-pro' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: python ai_digest.py
 
       - name: Commit digest to repo
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"

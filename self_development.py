@@ -9,7 +9,7 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-import requests
+from flash_editor import EDITOR_ERRORS, edit_json
 
 sys.path.insert(0, os.path.dirname(__file__))
 from evening_plan import SESSIONS_BY_WEEKDAY
@@ -17,8 +17,7 @@ from evening_plan import SESSIONS_BY_WEEKDAY
 
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+DRY_RUN = os.getenv("DRY_RUN") == "true"
 TEST_MODE = os.environ.get("SELFDEV_TEST_MODE", "false").lower() == "true"
 HISTORY_PATH = Path("evening_history.json")
 MSK = timezone(timedelta(hours=3))
@@ -93,7 +92,7 @@ def delivered_for_date(history: list[dict[str, str]], today: date) -> bool:
 def save_history(history: list[dict[str, str]], sessions: list[tuple[date, dict[str, str]]]) -> None:
     items = [
         *history,
-        *({"date": day.isoformat(), "title": session["title"], "topic": session["topic"]} for day, session in sessions),
+        *({"date": day.isoformat(), "title": session["title"], "topic": session["topic"], "example": session.get("example", "")} for day, session in sessions),
     ]
     HISTORY_PATH.write_text(
         json.dumps({"items": items[-30:]}, ensure_ascii=False, indent=2) + "\n",
@@ -129,6 +128,13 @@ def choose_daily_session(today: date) -> tuple[str, dict[str, str]]:
     if weekday < len(sprint["days"]):
         title, task, done = sprint["days"][weekday]
         return sprint["theme"], {"topic": "Результат недели", "title": title, "task": task, "done": done}
+    if weekday == 5:
+        return sprint["theme"], {
+            "topic": "Перенос в жизнь",
+            "title": "Субботний эксперимент",
+            "task": "Выбери один приём недели и испытай его вне работы: на планировании поездки, семейном бюджете или освобождении времени.",
+            "done": "Сравни решение до и после. Запиши, что изменилось и сколько времени это заняло.",
+        }
     return sprint["theme"], {
         "topic": "Закрытие недели",
         "title": "Короткий weekly review",
@@ -137,54 +143,30 @@ def choose_daily_session(today: date) -> tuple[str, dict[str, str]]:
     }
 
 
-def response_text(payload: dict) -> str:
-    for item in payload.get("output", []):
-        for content in item.get("content", []):
-            if content.get("type") == "output_text":
-                return content.get("text", "")
-    return ""
-
-
-def build_ai_briefing(today: date, session: dict[str, str], history: list[dict[str, str]]) -> str:
-    if not OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY is not configured")
-
-    instructions = """Ты личный редактор вечернего часа саморазвития Артема Денисова.
-Собери ОДНО короткое, содержательное сообщение в Telegram Markdown на русском, максимум 1 400 символов.
-Не пересылай шаблонный план и не повторяй недавние темы. Артем -- senior product/business leader,
-интересуется AI-практикой, карьерными возможностями и выносливым спортом. Не придумывай фактов о его дне.
-
-Строгая структура:
-🌙 *Вечерний час -- ДД.ММ*
-*Тема: ...*
-Почему сегодня: одно человеческое конкретное предложение.
-*План на 30 минут*
-1. ...
-2. ...
-3. ...
-*Вопрос себе:* ...
-*Материал:* [название](точный URL из задания), если URL дан. Если ссылки нет, не выдумывай её.
-
-Используй задание как исходный материал, но адаптируй его к реальной пользе. Без общих мотивационных фраз,
-без медицинских советов и без описания того, как устроен этот сервис."""
-    context = {
-        "date": today.strftime("%d.%m"),
-        "today_session": session,
-        "recent_sessions_do_not_repeat": history[-12:],
-    }
-    response = requests.post(
-        "https://api.openai.com/v1/responses",
-        headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
-        json={
-            "model": OPENAI_MODEL,
-            "instructions": instructions,
-            "input": json.dumps(context, ensure_ascii=False),
-            "max_output_tokens": 700,
-        },
-        timeout=75,
-    )
-    response.raise_for_status()
-    return response_text(response.json()).strip()
+def daily_example(today, session, history):
+    try:
+        example = edit_json(
+            'Верни JSON {"example":"..."} на русском языке без ссылок и разметки. '
+            'Один конкретный учебный пример начала сегодняшней задачи и вопрос для '
+            'самопроверки, до 320 символов. С учётом даты меняй ситуацию. Не повторяй '
+            'недавние примеры. Не выдумывай факты о пользователе, не давай советов о здоровье '
+            'или изменении плана тренировок.',
+            {"date": today.isoformat(), "session": session,
+             "recent": [x.get("example", "") for x in history[-7:]]}, 450,
+        )["example"]
+        if not isinstance(example, str):
+            raise ValueError("Invalid example")
+        example = " ".join(example.split())
+        if (not 40 <= len(example) <= 480 or any(c in example for c in "*_[]`<>")
+                or "http" in example or not any("а" <= c <= "я" for c in example.lower())
+                or any(example == item.get("example") for item in history)):
+            raise ValueError("Invalid or repeated example")
+        return example
+    except EDITOR_ERRORS as exc:
+        print(f"::warning::Evening example unavailable: {type(exc).__name__}")
+        if DRY_RUN:
+            raise
+        return ""
 
 
 def fallback_briefing(today: date, session: dict[str, str]) -> str:
@@ -224,28 +206,43 @@ def build_daily_briefing(today: date, theme: str, session: dict[str, str]) -> st
     heading = f"🌙 *Вечерний час — {today:%d.%m}*"
     if TEST_MODE:
         heading = f"🧪 *Тест доставки — Вечерний час {today:%d.%m}*"
+    monday = today - timedelta(days=today.weekday())
+    _, plan = choose_sessions(monday, [], count=5)
+    overview = "\n".join(
+        f"{'→ ' if day == today else ''}{day:%d.%m}  {item['title']}" for day, item in plan
+    )
     return "\n".join(
         [
             heading,
             f"*Фокус недели:* {theme}",
-            f"*{session['title']}*",
+            overview, "",
+            f"*Сегодня: {session['title']}*",
             "*30–45 минут*",
             session["task"],
             f"*Результат:* {session['done']}",
-            "*Правило:* не добавляй новую тему, пока не появился этот артефакт.",
+            *([f"\n*Пример:* {session['example']}"] if session.get("example") else []),
         ]
     )
 
 
 def main() -> None:
-    today = datetime.now(MSK).date()
+    now = datetime.now(MSK)
+    # A delayed scheduled run after midnight must not consume tonight's slot.
+    if os.getenv("GITHUB_EVENT_NAME") == "schedule" and now.hour < 16:
+        print("::warning::Missed evening window, preserving today's delivery")
+        return
+    today = now.date()
     history = load_history()
-    if delivered_for_date(history, today) and not TEST_MODE:
+    if delivered_for_date(history, today) and not (TEST_MODE or DRY_RUN):
         print(f"Self-development briefing for {today.isoformat()} already delivered; skipping duplicate.")
         return
     theme, session = choose_daily_session(today)
     print(f"[{datetime.now():%Y-%m-%d %H:%M}] Starting daily self-development briefing", flush=True)
+    session["example"] = daily_example(today, session, history)
     briefing = build_daily_briefing(today, theme, session)
+    if DRY_RUN:
+        print(briefing)
+        return
 
     if not briefing:
         raise SystemExit("AI returned an empty evening briefing")
