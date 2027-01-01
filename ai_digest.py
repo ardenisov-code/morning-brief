@@ -915,7 +915,7 @@ def editor_request(instructions: str, prompt: str, max_tokens: int) -> str:
         response = requests.post(
             "https://api.deepseek.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            json={"model": "deepseek-chat", "messages": [
+            json={"model": "deepseek-flash", "messages": [
                 {"role": "system", "content": instructions},
                 {"role": "user", "content": prompt},
             ], "max_tokens": max_tokens}, timeout=120,
